@@ -166,3 +166,60 @@ test('unloadedSelectedModules tracks incremental vendor loads per KMI', () => {
   assert.deepEqual(unloadedSelectedModules(s, old, form.modules), []);
   assert.deepEqual(unloadedSelectedModules(s, kmi, ['droid_lkm']), []);
 });
+
+const macvlan = 'droid_lkm_macvlan';
+const ip6nat = 'droid_lkm_ip6nat';
+
+function netSnapshot(config, loaded = []) {
+  return parseStatusOutput([
+    '###PHDROID:meta###', `kmi=${kmi}`,
+    '###PHDROID:kmis###', old, kmi,
+    '###PHDROID:kos###',
+    `${old}/droid_lkm.ko`, `${old}/${macvlan}.ko`, `${old}/${ip6nat}.ko`,
+    `${kmi}/droid_lkm.ko`, `${kmi}/droid_lkm_vendor.ko`,
+    `${kmi}/${macvlan}.ko`, `${kmi}/${ip6nat}.ko`,
+    ...(loaded.length ? ['###PHDROID:modules###', ...loaded] : []),
+    '###PHDROID:config###', config
+  ].join('\n'));
+}
+
+test('standalone network modules round-trip and reset in canonical order', () => {
+  const input = `kmi=${kmi}\nmodules=droid_lkm droid_lkm_vendor ${macvlan} ${ip6nat}`;
+  const s = netSnapshot(input);
+  const form = readForm(s, 'main');
+  assert.deepEqual(form.modules, ['droid_lkm', 'droid_lkm_vendor', macvlan, ip6nat]);
+  assert.equal(serializeForm(s, form, 'main'), input);
+  assert.deepEqual(form.values[macvlan], {});
+  assert.deepEqual(form.values[ip6nat], {});
+  assert.equal(hasKo(s.kos, old, macvlan), true);
+  assert.equal(hasKo(s.kos, old, ip6nat), true);
+
+  const fromMain = readForm(netSnapshot('modules=droid_lkm'), 'main');
+  const withMacvlan = setModule(fromMain, macvlan, true);
+  assert.deepEqual(withMacvlan.modules, ['droid_lkm', macvlan]);
+  const withBoth = setModule(withMacvlan, ip6nat, true);
+  assert.deepEqual(withBoth.modules, ['droid_lkm', macvlan, ip6nat]);
+
+  assert.equal(
+    serializeForm(s, resetForm(s, form, 'main'), 'main'),
+    `kmi=${kmi}\nmodules=droid_lkm droid_lkm_vendor ${macvlan} ${ip6nat}`
+  );
+  assert.equal(extraParamError([{ id: 1, mod: macvlan, key: 'any', val: '1' }]), null);
+  assert.equal(extraParamError([{ id: 1, mod: ip6nat, key: 'any', val: '1' }]), null);
+});
+
+test('unloadedSelectedModules tracks standalone network modules independently', () => {
+  const s = netSnapshot(
+    `kmi=${kmi}\nmodules=droid_lkm ${macvlan} ${ip6nat}`,
+    [`${macvlan} 40960 0 - Live 0x0`]
+  );
+  assert.equal(s.macvlanLoaded, true);
+  assert.equal(s.ip6natLoaded, false);
+  assert.deepEqual(
+    unloadedSelectedModules(s, kmi, ['droid_lkm', macvlan, ip6nat]),
+    ['droid_lkm', ip6nat]
+  );
+  assert.deepEqual(unloadedSelectedModules(s, old, [macvlan, ip6nat]), [ip6nat]);
+  const none = netSnapshot('kmi=android12-5.10\nmodules=droid_lkm_macvlan droid_lkm_ip6nat');
+  assert.deepEqual(unloadedSelectedModules(none, old, [macvlan, ip6nat]), [macvlan, ip6nat]);
+});

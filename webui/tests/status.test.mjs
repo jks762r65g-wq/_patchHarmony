@@ -87,3 +87,16 @@ test('missing evidence stays unknown', () => {
   assert.equal(s.ghostStats, undefined);
   assert.equal(s.ddlStats, undefined);
 });
+
+test('standalone network modules populate loaded flags and refs without a host', () => {
+  const s = parseStatusOutput([
+    '###PHDROID:modules###',
+    'droid_lkm_macvlan 40960 0 - Live 0x0',
+    'droid_lkm_ip6nat 20480 0 - Live 0x0'
+  ].join('\n'));
+  assert.equal(s.loaded, false);
+  assert.equal(s.vendorLoaded, false);
+  assert.equal(s.macvlanLoaded, true);
+  assert.equal(s.ip6natLoaded, true);
+  assert.deepEqual(s.refs, { droid_lkm_macvlan: 0, droid_lkm_ip6nat: 0 });
+});

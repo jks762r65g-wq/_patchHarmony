@@ -4,7 +4,7 @@
  */
 
 import { isModuleLoaded } from '../api/config';
-import { MODULES, parseSavedConfig } from '../api/parser';
+import { MODULES, NET_FEATURE_MODULES, parseSavedConfig } from '../api/parser';
 import { getLangStrings, isLayoutOkState } from '../i18n';
 import type { Lang, StatusSnapshot } from '../types';
 import { HoldButton } from './HoldButton';
@@ -101,6 +101,11 @@ export function OverviewPage({
   }
   if (snapshot.vendorLoaded) {
     loadedMods.push({ mod: 'droid_lkm_vendor' });
+  }
+  for (const mod of NET_FEATURE_MODULES) {
+    if (isModuleLoaded(snapshot, mod)) {
+      loadedMods.push({ mod });
+    }
   }
 
   const parsedSaved = parseSavedConfig(snapshot.savedConfigText);

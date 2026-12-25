@@ -117,3 +117,54 @@ test('service.sh strips CRLF and skips absent optional vendor module cleanly', (
   assert.equal(oldRun.status, 0, oldRun.stderr);
   assert.equal(oldRun.stdout.trim(), 'LOAD droid_lkm.ko');
 });
+
+test('service.sh and customize.sh detect network shims and tolerate native -EEXIST skip', (t) => {
+  const root = fixture(t);
+  for (const mod of ['droid_lkm_macvlan', 'droid_lkm_ip6nat']) {
+    writeFileSync(join(root, 'bin/android15-6.6', `${mod}.ko`), '');
+  }
+  const data = join(root, 'data');
+  mkdirSync(data, { recursive: true });
+  const cfg = join(data, 'config.conf');
+  writeFileSync(cfg, 'kmi=android15-6.6\nmodules=droid_lkm droid_lkm_vendor droid_lkm_macvlan droid_lkm_ip6nat\n');
+
+  const src = readFileSync(new URL('../../module/service.sh', import.meta.url), 'utf8');
+  const fns = [
+    'conf_get', 'has_modules', 'find_ko', 'detect_modules',
+    'is_optional_mod', 'is_soft_fail_mod', 'install_with_conf'
+  ].map((name) => src.match(new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm'))[0]).join('\n');
+  const det = spawnSync('sh', ['-c', `MODDIR=${JSON.stringify(root)}\n${fns}\ndetect_modules`],
+    { env: { PATH: '/bin:/usr/bin' }, encoding: 'utf8' });
+  assert.deepEqual(det.stdout.trim().split(/\s+/),
+    ['droid_lkm', 'droid_lkm_vendor', 'droid_lkm_macvlan', 'droid_lkm_ip6nat']);
+
+  const cust = readFileSync(new URL('../../module/customize.sh', import.meta.url), 'utf8');
+  const custFn = cust.match(/^detect_modules\(\) \{[\s\S]*?^\}/m)[0];
+  const cdet = spawnSync('sh', ['-c', `${custFn}\ndetect_modules ${JSON.stringify(join(root, 'bin/android15-6.6'))}`],
+    { env: { PATH: '/bin:/usr/bin' }, encoding: 'utf8' });
+  assert.deepEqual(cdet.stdout.trim().split(/\s+/),
+    ['droid_lkm', 'droid_lkm_vendor', 'droid_lkm_macvlan', 'droid_lkm_ip6nat']);
+
+  const run = (mode) => spawnSync('sh', ['-c', `
+    MODDIR=${JSON.stringify(root)}
+    DATA=${JSON.stringify(data)}
+    LOG=${JSON.stringify(join(data, 'phdroid.log'))}
+    log() { :; }
+    sanitize_params() { printf '%s\\n' "$2"; }
+    is_loaded() { [ "$1" = "droid_lkm" ]; }
+    insmod() {
+      local k=$1; shift
+      local m=\${k##*/}; m=\${m%.ko}
+      if [ "$m" = "droid_lkm_macvlan" ]; then echo "FAIL $m"; return 1; fi
+      echo "LOAD $m"
+      return 0
+    }
+    ${fns}
+    install_with_conf ${JSON.stringify(cfg)} ${mode}
+  `], { env: { PATH: '/bin:/usr/bin' }, encoding: 'utf8' });
+  const res = run('manual');
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /FAIL droid_lkm_macvlan/);
+  assert.match(res.stdout, /LOAD droid_lkm_ip6nat/);
+  assert.equal(run('boot').status, 0);
+});

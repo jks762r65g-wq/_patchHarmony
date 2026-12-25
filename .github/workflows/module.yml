@@ -136,13 +136,14 @@ jobs:
               "android16-6.12", "android17-6.18",
           ]
           core_mods = ["droid_lkm.ko", "droid_lkm_vendor.ko"]
+          net_mods = ["droid_lkm_macvlan.ko", "droid_lkm_ip6nat.ko"]
           for zp in zips:
               with zipfile.ZipFile(zp) as zf:
                   names = set(zf.namelist())
                   for kmi in all_kmis:
                       mf = json.loads(zf.read(f"bin/{kmi}/manifest.json"))
                       mfiles = {m["file"] for m in mf["modules"]}
-                      for mod in core_mods:
+                      for mod in core_mods + net_mods:
                           assert f"bin/{kmi}/{mod}" in names, f"missing {mod} in {zp} {kmi}"
                           assert mod in mfiles, f"manifest missing {mod} in {zp} {kmi}"
               print(f"VERIFIED {zp}")

@@ -8,6 +8,7 @@ import type {
   HookEntry,
   LayoutEntry,
   ModuleName,
+  NetFeatureModuleName,
   PidBackendMask,
   RuntimeInfo,
   SavedConfigMap,
@@ -50,13 +51,22 @@ export function parseSavedConfig(text: string): SavedConfigMap {
     modules: (raw.modules || '').split(/\s+/).filter(Boolean),
     droid_lkm: raw.droid_lkm || '',
     droid_lkm_vendor: raw.droid_lkm_vendor || '',
+    droid_lkm_macvlan: raw.droid_lkm_macvlan || '',
+    droid_lkm_ip6nat: raw.droid_lkm_ip6nat || '',
     raw
   };
 }
 
+// standalone network shims, built for every KMI and independent of droid_lkm
+export const NET_FEATURE_MODULES: NetFeatureModuleName[] = [
+  'droid_lkm_macvlan',
+  'droid_lkm_ip6nat'
+];
+
 export const MODULES: ModuleName[] = [
   'droid_lkm',
-  'droid_lkm_vendor'
+  'droid_lkm_vendor',
+  ...NET_FEATURE_MODULES
 ];
 
 export function hasKo(kos: string[], kmi: string, mod: ModuleName): boolean {
@@ -306,6 +316,8 @@ export function parseStatusOutput(rawText: string): StatusSnapshot {
   }
   const loaded = modLines.some((l) => /^droid_lkm\s/.test(l));
   const vendorLoaded = modLines.some((l) => /^droid_lkm_vendor\s/.test(l));
+  const macvlanLoaded = modLines.some((l) => /^droid_lkm_macvlan\s/.test(l));
+  const ip6natLoaded = modLines.some((l) => /^droid_lkm_ip6nat\s/.test(l));
   const activeVendorParams = parseSysParams((sections.params_droid_lkm_vendor || []).join('\n'));
   let configText = (sections.config || []).join('\n').replace(/\n$/, '');
   const saved = parseSavedConfig(configText);
@@ -349,6 +361,8 @@ export function parseStatusOutput(rawText: string): StatusSnapshot {
     kos,
     loaded,
     vendorLoaded,
+    macvlanLoaded,
+    ip6natLoaded,
     refs,
     ghostStats: vendorStats(activeVendorParams.ghost_stats),
     ddlStats: vendorStats(activeVendorParams.ddl_stats),

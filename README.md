@@ -4,6 +4,7 @@ English | [中文](README_zh.md)
 
 Out-of-tree kernel modules that provide missing namespace and IPC features
 (`CONFIG_SYSVIPC`, `CONFIG_POSIX_MQUEUE`, `CONFIG_PID_NS`, `CONFIG_IPC_NS`)
+and optional network features (`CONFIG_MACVLAN`, `CONFIG_IP6_NF_NAT`)
 for stock GKI kernels. It enables container runtimes like Droidspaces without
 kernel recompilation or struct layout modifications, preserving vendor module
 compatibility.
@@ -21,6 +22,16 @@ compatibility.
 | **6.12** | Android 16 | `android16-6.12` |
 | **6.18** | Android 17 | `android17-6.18` |
 
+For every supported KMI (5.10 through 6.18), standalone network options fill in
+what stock GKI leaves off: `droid_lkm_macvlan.ko` registers the `macvlan` link
+kind (`CONFIG_MACVLAN`, used by `--net=macvlan`) and `droid_lkm_ip6nat.ko`
+registers the ip6tables `nat` table (`CONFIG_IP6_NF_NAT`, used by NAT containers
+for IPv6). Both only call exported kernel APIs, so they work without
+`droid_lkm` or hooks. If the running kernel already provides the feature
+natively, init returns `-EEXIST`, the load is logged and skipped, and the native
+implementation stays in charge. With both loaded, `droidspaces check` reports
+Macvlan support and IPv6 NAT support as present.
+
 With `CONFIG_PID_NS=n`, the `main` backend retains published PID namespaces
 until reboot because the kernel can still hold uncounted references. The
 system-wide limit is 4096 per boot; further creation fails with `ENOSPC`.
@@ -29,7 +40,11 @@ Check `pidns objects` in `/proc/droid_lkm/features` before long runs.
 ## Configuration and read-only diagnostics
 
 WebUI lists payloads for the selected KMI. Switches apply to the next load;
-loaded badges and feature states describe the running kernel. Refresh never seeds or overwrites the configuration.
+loaded badges and feature states describe the running kernel. `droid_lkm_macvlan`
+and `droid_lkm_ip6nat` are independent standalone network modules. Missing
+optional modules are skipped without discarding their configuration, and a
+native feature makes the matching module exit with `-EEXIST` so the skip is
+recorded in the module log. Refresh never seeds or overwrites the configuration.
 
 - `/proc/droid_lkm/features` separates PID retention and IPC retirement from
   readiness. In `resources`, `proc_pin` and `keepalive` are separate references.

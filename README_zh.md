@@ -2,8 +2,9 @@
 
 [English](README.md) | 中文
 
-面向原生 GKI 内核的树外内核模块，用于补全缺失的命名空间与 IPC 特性
-（`CONFIG_SYSVIPC`、`CONFIG_POSIX_MQUEUE`、`CONFIG_PID_NS`、`CONFIG_IPC_NS`）。
+面向原生 GKI 内核的树外内核模块，用于补全缺失的命名空间、IPC 与可选网络特性
+（`CONFIG_SYSVIPC`、`CONFIG_POSIX_MQUEUE`、`CONFIG_PID_NS`、`CONFIG_IPC_NS`、
+`CONFIG_MACVLAN`、`CONFIG_IP6_NF_NAT`）。
 无需重新编译内核或修改结构体布局，即可支持 Droidspaces 等容器运行时，同时保持与厂商模块的兼容性。
 
 ## 支持矩阵
@@ -19,13 +20,24 @@
 | **6.12** | Android 16 | `android16-6.12` |
 | **6.18** | Android 17 | `android17-6.18` |
 
+所有受支持的 KMI（5.10 至 6.18）还会构建独立的网络可选模块：
+`droid_lkm_macvlan.ko` 注册 `macvlan` 链路类型（对应 `CONFIG_MACVLAN`，供
+`--net=macvlan` 使用），`droid_lkm_ip6nat.ko` 注册 ip6tables 的 `nat` 表（对应
+`CONFIG_IP6_NF_NAT`，供 NAT 容器的 IPv6 使用）。两者只调用内核导出符号，不依赖
+`droid_lkm` 或任何挂钩。若运行中的内核已原生提供对应功能，初始化返回 `-EEXIST`，
+加载记为跳过并保留内核原生实现。两者加载后，`droidspaces check` 的 Macvlan support
+与 IPv6 NAT support 检查即通过。
+
 在 `CONFIG_PID_NS=n` 的内核上，内核仍可能持有未计数的引用，因此 `main` 后端将已发布的
 PID 命名空间保留到重启。每次启动全局累计上限为 4096 个，达到上限后新建返回 `ENOSPC`。
 长期运行时可查看 `/proc/droid_lkm/features` 中的 `pidns objects`。
 
 ## 配置与只读诊断
 
-WebUI 按所选 KMI 展示可用模块。开关控制下次加载，已加载标记和功能状态来自运行中的内核。刷新状态不会初始化或覆盖配置文件。
+WebUI 按所选 KMI 展示可用模块。开关控制下次加载，已加载标记和功能状态来自运行中的内核。
+`droid_lkm_macvlan` 与 `droid_lkm_ip6nat` 是不依赖主模块的独立网络模块。当前 KMI 缺少
+可选模块时跳过加载，保留配置；内核已原生支持时对应模块以 `-EEXIST` 退出，模块日志中会
+记录跳过原因。刷新状态不会初始化或覆盖配置文件。
 
 - `/proc/droid_lkm/features`：PID 保留量、IPC 跟踪量和待回收量与就绪状态分开显示。
   `resources` 中的 `proc_pin` 和 `keepalive` 是两种不同的引用；`unshare_inflight`

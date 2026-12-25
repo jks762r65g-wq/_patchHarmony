@@ -18,7 +18,8 @@ export interface FlavorCapabilities {
 }
 
 export type ParamType = 'bool' | 'enum' | 'str' | 'num';
-export type ModuleName = 'droid_lkm' | 'droid_lkm_vendor';
+export type NetFeatureModuleName = 'droid_lkm_macvlan' | 'droid_lkm_ip6nat';
+export type ModuleName = 'droid_lkm' | 'droid_lkm_vendor' | NetFeatureModuleName;
 
 export interface ParamSpec {
   key: string;
@@ -118,6 +119,8 @@ export interface StatusSnapshot {
   kos: string[];
   loaded: boolean;
   vendorLoaded: boolean;
+  macvlanLoaded: boolean;
+  ip6natLoaded: boolean;
   refs?: Partial<Record<ModuleName, number>>;
   ghostStats?: Record<string, string>;
   ddlStats?: Record<string, string>;
@@ -132,5 +135,7 @@ export interface SavedConfigMap {
   modules: string[];
   droid_lkm: string;
   droid_lkm_vendor: string;
+  droid_lkm_macvlan: string;
+  droid_lkm_ip6nat: string;
   raw: Record<string, string>;
 }

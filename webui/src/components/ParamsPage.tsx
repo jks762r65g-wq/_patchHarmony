@@ -5,10 +5,11 @@
 
 import {
   extraParamError,
+  isModuleLoaded,
   setModule,
   type ConfigForm
 } from '../api/config';
-import { hasKo, MODULES } from '../api/parser';
+import { hasKo, MODULES, NET_FEATURE_MODULES } from '../api/parser';
 import { getLangStrings, PARAMS_SCHEMA } from '../i18n';
 import type { Lang, ModuleName, ParamSpec, PidBackendMask, StatusSnapshot } from '../types';
 import { CloseIcon } from './Icons';
@@ -213,6 +214,26 @@ export function ParamsPage({
             onChange={(on) => onChange(setModule(form, 'droid_lkm_vendor', on))}
           />
         </div>
+        {NET_FEATURE_MODULES.map((mod) => {
+          const label = mod === 'droid_lkm_macvlan' ? dict.macvlanModLabel : dict.ip6natModLabel;
+          const desc = mod === 'droid_lkm_macvlan' ? dict.macvlanModDesc : dict.ip6natModDesc;
+          return (
+            <div className="row" key={mod}>
+              <div className="row-info">
+                <div className="row-label">
+                  {label}
+                  {loadedBadge(isModuleLoaded(snapshot, mod))}
+                </div>
+                <div className="row-desc">{!available(mod) ? dict.missingKo : desc}</div>
+              </div>
+              <MduiSwitch
+                checked={modules.includes(mod)}
+                disabled={busy || !available(mod)}
+                onChange={(on) => onChange(setModule(form, mod, on))}
+              />
+            </div>
+          );
+        })}
       </div>
 
       <div className="card">

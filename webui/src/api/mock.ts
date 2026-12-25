@@ -108,18 +108,24 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
       kmis: ['android16-6.12'],
       kos: [
         'droid_lkm.ko',
-        'droid_lkm_vendor.ko'
+        'droid_lkm_vendor.ko',
+        'droid_lkm_macvlan.ko',
+        'droid_lkm_ip6nat.ko'
       ],
       loaded: true,
       vendorLoaded: true,
+      macvlanLoaded: true,
+      ip6natLoaded: true,
       refs: {
         droid_lkm: 2,
-        droid_lkm_vendor: 0
+        droid_lkm_vendor: 0,
+        droid_lkm_macvlan: 0,
+        droid_lkm_ip6nat: 0
       },
       ghostStats: { state: 'active', route: 'text', recovered: '2', sentinel: '5' },
       ddlStats: { state: 'absent', route: 'none', bounds_skips: '0' },
       savedConfigText:
-        'modules=droid_lkm droid_lkm_vendor',
+        'modules=droid_lkm droid_lkm_vendor droid_lkm_macvlan droid_lkm_ip6nat',
       activeMainParams: { route: '0', gate: '0', mqueue: '1', nspid: '1', pid_impl: baseImpl },
       activeVendorParams: { ghost: '1', ghost_match: 'oplus_' },
       features: fullFeatures
@@ -139,9 +145,11 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
         mqueueFs: false
       },
       kmis: ['android16-6.12'],
-      kos: ['droid_lkm.ko', 'droid_lkm_vendor.ko'],
+      kos: ['droid_lkm.ko', 'droid_lkm_vendor.ko', 'droid_lkm_macvlan.ko', 'droid_lkm_ip6nat.ko'],
       loaded: true,
       vendorLoaded: true,
+      macvlanLoaded: false,
+      ip6natLoaded: false,
       savedConfigText:
         'modules=droid_lkm droid_lkm_vendor\ndroid_lkm=route=2 gate=1 nspid_append=1 degrade=1 verbose=1',
       activeMainParams: {
@@ -206,6 +214,8 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
       kos: ['droid_lkm.ko'],
       loaded: true,
       vendorLoaded: false,
+      macvlanLoaded: false,
+      ip6natLoaded: false,
       savedConfigText: 'modules=droid_lkm\ndroid_lkm=degrade=1',
       activeMainParams: { degrade: '1', pid_impl: baseImpl },
       activeVendorParams: {},
@@ -253,9 +263,12 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
       },
       kmis: ['android12-5.10', 'android13-5.10', 'android15-6.6'],
       kos: ['android12-5.10/droid_lkm.ko', 'android13-5.10/droid_lkm.ko',
-        'android15-6.6/droid_lkm.ko', 'android15-6.6/droid_lkm_vendor.ko'],
+        'android15-6.6/droid_lkm.ko', 'android15-6.6/droid_lkm_vendor.ko',
+        'android15-6.6/droid_lkm_macvlan.ko', 'android15-6.6/droid_lkm_ip6nat.ko'],
       loaded: false,
       vendorLoaded: false,
+      macvlanLoaded: false,
+      ip6natLoaded: false,
       savedConfigText: 'modules=droid_lkm',
       activeMainParams: {},
       activeVendorParams: {},
@@ -278,10 +291,14 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
       kmis: ['android16-6.12'],
       kos: [
         'droid_lkm.ko',
-        'droid_lkm_vendor.ko'
+        'droid_lkm_vendor.ko',
+        'droid_lkm_macvlan.ko',
+        'droid_lkm_ip6nat.ko'
       ],
       loaded: false,
       vendorLoaded: false,
+      macvlanLoaded: false,
+      ip6natLoaded: false,
       savedConfigText: 'modules=droid_lkm droid_lkm_vendor',
       activeMainParams: {},
       activeVendorParams: {},
@@ -301,9 +318,11 @@ function makeScenarioSnapshot(key: ScenarioKey, flavor: ResolvedFlavor): StatusS
       mqueueFs: false
     },
     kmis: ['android16-6.12'],
-    kos: ['droid_lkm.ko', 'droid_lkm_vendor.ko'],
+    kos: ['droid_lkm.ko', 'droid_lkm_vendor.ko', 'droid_lkm_macvlan.ko', 'droid_lkm_ip6nat.ko'],
     loaded: false,
     vendorLoaded: false,
+    macvlanLoaded: false,
+    ip6natLoaded: false,
     savedConfigText: 'modules=droid_lkm droid_lkm_vendor',
     activeMainParams: {},
     activeVendorParams: {},
@@ -426,6 +445,16 @@ class MockBackend {
       this.moduleLogs.push(
         `11-21 00:49:20 [manual] insmod droid_lkm_vendor params=[${conf.droid_lkm_vendor}] rc=0`
       );
+    }
+    const wantMacvlan = conf.modules.includes('droid_lkm_macvlan') && hasKo(snap.kos, kmi, 'droid_lkm_macvlan');
+    const wantIp6nat = conf.modules.includes('droid_lkm_ip6nat') && hasKo(snap.kos, kmi, 'droid_lkm_ip6nat');
+    if (!snap.macvlanLoaded && wantMacvlan) {
+      snap.macvlanLoaded = true;
+      this.moduleLogs.push('11-21 00:49:20 [manual] insmod droid_lkm_macvlan params=[] rc=0');
+    }
+    if (!snap.ip6natLoaded && wantIp6nat) {
+      snap.ip6natLoaded = true;
+      this.moduleLogs.push('11-21 00:49:20 [manual] insmod droid_lkm_ip6nat params=[] rc=0');
     }
   }
 

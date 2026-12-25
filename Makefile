@@ -28,6 +28,18 @@ DLC_VENDOR_OBJS := src/compat/vendor/compat_main.o src/compat/vendor/ghost.o \
 	src/hook/ds_hook.o
 droid_lkm_vendor-y := $(DLC_VENDOR_OBJS) $(DEPS_OBJS_ALL)
 
+# standalone network options stock GKI leaves out: the macvlan link kind
+# (CONFIG_MACVLAN) and the ip6tables nat table (CONFIG_IP6_NF_NAT). unlike the
+# vendor compat module these only use exported kernel APIs, so they build for
+# every KMI and neither need droid_lkm nor hooks. each source covers all six
+# KMIs; the netdev and xtables API drift is selected in the source with
+# LINUX_VERSION_CODE.
+NET_OPT := $(strip $(if $(filter 5.10 5.15 6.1 6.6 6.12 6.18,$(VENDOR_VER)),m,))
+obj-$(NET_OPT) += droid_lkm_macvlan.o droid_lkm_ip6nat.o
+
+droid_lkm_macvlan-y := src/net/macvlan/macvlan.o
+droid_lkm_ip6nat-y := src/net/ip6nat/ip6nat.o
+
 # the locked unmap entry moved twice, pick the unit by what the target kernel
 # carries rather than by a version number
 MUNMAP_UNIT := $(shell if grep -qE ' [tT] do_vmi_munmap$$' $(KDIR)/System.map 2>/dev/null; then echo src/main/ipcns/munmap_vmi.o; \
@@ -129,7 +141,7 @@ ccflags-y += -DCONFIG_KERNSC_PATCH -DCONFIG_KERNSC_DISCOVER
 
 .PHONY: all clean module
 all:
-	@mkdir -p $(sort $(dir $(addprefix $(ODIR)/,$(droid_lkm-y) $(droid_lkm_vendor-y))))
+	@mkdir -p $(sort $(dir $(addprefix $(ODIR)/,$(droid_lkm-y) $(droid_lkm_vendor-y) $(droid_lkm_macvlan-y) $(droid_lkm_ip6nat-y))))
 	# 6.18 kbuild derives src from srcroot, older kernels ignore it
 	$(MAKE) -C $(KDIR) M=$(ODIR) src=$(MDIR) srcroot=$(MDIR) modules
 clean:

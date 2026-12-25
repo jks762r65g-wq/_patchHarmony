@@ -27,6 +27,10 @@ export function isModuleLoaded(snap: StatusSnapshot, mod: ModuleName): boolean {
       return snap.loaded;
     case 'droid_lkm_vendor':
       return snap.vendorLoaded;
+    case 'droid_lkm_macvlan':
+      return snap.macvlanLoaded;
+    case 'droid_lkm_ip6nat':
+      return snap.ip6natLoaded;
   }
 }
 
@@ -50,7 +54,9 @@ export function unloadedSelectedModules(
 
 const MODULE_SPECS: Record<ModuleName, ParamSpec[]> = {
   droid_lkm: [...PARAMS_SCHEMA.common, ...PARAMS_SCHEMA.diag],
-  droid_lkm_vendor: PARAMS_SCHEMA.vendor
+  droid_lkm_vendor: PARAMS_SCHEMA.vendor,
+  droid_lkm_macvlan: [],
+  droid_lkm_ip6nat: []
 };
 
 export function extraParamError(extras: ExtraParam[]): 'whitespace' | 'duplicate-known' | null {
@@ -89,7 +95,9 @@ function defaults(schema: ParamSpec[]) {
 function defaultValues(backends: PidBackendMask): Record<ModuleName, Record<string, string>> {
   return {
     droid_lkm: effectiveMainDefaults(backends),
-    droid_lkm_vendor: defaults(PARAMS_SCHEMA.vendor)
+    droid_lkm_vendor: defaults(PARAMS_SCHEMA.vendor),
+    droid_lkm_macvlan: {},
+    droid_lkm_ip6nat: {}
   };
 }
 

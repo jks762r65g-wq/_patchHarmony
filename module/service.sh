@@ -27,7 +27,7 @@ detect_modules() {
     local mods=""
     local f name
 
-    for name in droid_lkm droid_lkm_vendor; do
+    for name in droid_lkm droid_lkm_vendor droid_lkm_macvlan droid_lkm_ip6nat; do
         for f in "$MODDIR"/bin/*/"$name.ko"; do
             if [ -f "$f" ]; then
                 mods="${mods:+$mods }$name"
@@ -47,7 +47,16 @@ detect_modules() {
 
 is_optional_mod() {
     case "$1" in
-        droid_lkm_vendor) return 0 ;;
+        droid_lkm_vendor|droid_lkm_macvlan|droid_lkm_ip6nat) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# A native feature makes these standalone modules exit -EEXIST; skipping them
+# must not fail the rest of the load.
+is_soft_fail_mod() {
+    case "$1" in
+        droid_lkm_macvlan|droid_lkm_ip6nat) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -192,6 +201,10 @@ install_with_conf() {
         log "[$mode] insmod $m (${ko##*/bin/}) params=[$params] rc=$rc${out:+ out=$out}"
         [ -n "$out" ] && printf '%s\n' "$out"
         if [ "$rc" -ne 0 ]; then
+            if is_soft_fail_mod "$m"; then
+                log "[$mode] $m failed (rc=$rc), skipped"
+                continue
+            fi
             return "$rc"
         fi
         loaded=$((loaded + 1))
